@@ -110,6 +110,13 @@ jobs:
             n=$(basename "$h")
             if [ ! -e "$CK_SDK/usr/include/objc/$n" ]; then cp "$h" "$CK_SDK/usr/include/objc/$n"; echo "restored objc/$n"; fi
           done
+          # Likewise libxslt/libexslt: the iOS SDK has their link stubs (libxslt.tbd, libexslt.tbd)
+          # but not their headers, which WebCore's XSLT support includes. Only these two folders are
+          # copied (copying macOS headers wholesale would bring back e.g. the xpc clash).
+          for d in libxslt libexslt; do
+            if [ ! -e "$CK_SDK/usr/include/$d" ]; then cp -R "$MAC/usr/include/$d" "$CK_SDK/usr/include/$d"; echo "added $d headers"; fi
+          done
+          ls "$CK_SDK/usr/lib/" | grep -E "^lib(e)?xslt"
       - name: Apply source patches
         run: |
           cd /Users/runner/ck
