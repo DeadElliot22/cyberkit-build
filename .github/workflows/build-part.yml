@@ -89,6 +89,11 @@ jobs:
           # name: with an explicit -destination, Xcode ignores an SDKROOT path and uses its default.
           PLAT=$XCODE/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs
           sudo ln -s "$CK_SDK" "$PLAT/iPhoneOS17.2.sdk"
+          # Xcode 16.4 skips platform SDKs older than the platform's MinimumSDKVersion (18.5); lower
+          # that setting on this build machine so the unmodified 17.2 SDK can be selected.
+          PI=$XCODE/Contents/Developer/Platforms/iPhoneOS.platform/Info.plist
+          /usr/libexec/PlistBuddy -c "Print" "$PI" | grep -i "SDKVersion" || true
+          sudo /usr/libexec/PlistBuddy -c "Set :MinimumSDKVersion 17.0" "$PI" || sudo /usr/libexec/PlistBuddy -c "Add :MinimumSDKVersion string 17.0" "$PI"
           xcodebuild -showsdks | grep -i "iphoneos"
           xcodebuild -version -sdk iphoneos17.2 Path
           # The iOS SDK (17.2 too) lacks legacy Objective-C runtime headers JavaScriptCore includes
