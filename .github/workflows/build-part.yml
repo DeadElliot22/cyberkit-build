@@ -59,11 +59,15 @@ jobs:
           sudo mv "$SDK/usr/include/xpc" "$SDK/usr/include/xpc.hidden-by-cyberkit-build"
           test ! -e "$SDK/usr/include/xpc/xpc.h" && echo "xpc headers hidden"
           sed -n 30,45p $SDK/System/Library/Frameworks/IOSurface.framework/Headers/IOSurfaceBase.h
-          # The 18.5 SDK also dropped the legacy <objc/objc-runtime.h> (still in 17.2), which
-          # JavaScriptCore includes. Restore it with its original content: the two headers it wraps.
-          if [ ! -e "$SDK/usr/include/objc/objc-runtime.h" ]; then
-            printf '#include <objc/runtime.h>\n#include <objc/message.h>\n' | sudo tee "$SDK/usr/include/objc/objc-runtime.h"
-          fi
+          # The 18.5 iOS SDK also dropped legacy Objective-C runtime headers the 17.2 SDK still had
+          # (<objc/objc-runtime.h>, <objc/Protocol.h>, ...), which JavaScriptCore includes. Copy each
+          # one that is missing from the macOS SDK of the same Xcode (same runtime); existing iOS
+          # headers are never overwritten.
+          MAC=$(xcrun --sdk macosx --show-sdk-path)
+          for h in "$MAC"/usr/include/objc/*.h; do
+            n=$(basename "$h")
+            if [ ! -e "$SDK/usr/include/objc/$n" ]; then sudo cp "$h" "$SDK/usr/include/objc/$n"; echo "restored objc/$n"; fi
+          done
       - name: Build (Release, iOS device, arm64)
         id: build
         run: |
