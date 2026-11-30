@@ -118,3 +118,10 @@ print(f"patched {changed} iOS private-framework stubs (dropped simulator-only ar
 patch('Source/WTF/wtf/PlatformHave.h',
       '#if __has_include(<Network/proxy_config.h>)\n#define HAVE_NW_PROXY_CONFIG 1\n',
       '#if 0 // was __has_include(<Network/proxy_config.h>); see patches/apply.py\n#define HAVE_NW_PROXY_CONFIG 1\n')
+
+# With HAVE(NW_PROXY_CONFIG) off, WKWebsiteDataStore's public proxyConfigurations property has no
+# accessors, and clang tries to synthesize them onto the RetainPtr ivar of the same name and fails.
+# The original binary has no proxyConfigurations accessors either, so declare the property @dynamic.
+patch('Source/CyberKit/UIProcess/API/Cocoa/WKWebsiteDataStore.mm',
+      '#endif // HAVE(NW_PROXY_CONFIG)\n',
+      '#else\n@dynamic proxyConfigurations; // see patches/apply.py\n#endif // HAVE(NW_PROXY_CONFIG)\n')
