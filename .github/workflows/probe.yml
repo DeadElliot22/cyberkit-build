@@ -5,7 +5,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-13, macos-14, macos-15]
+        os: [macos-15]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
@@ -20,15 +20,15 @@ jobs:
           git remote add origin https://github.com/CyberKitGroup/CyberKit.git
           git config core.sparseCheckout true
           printf '/*\n!/LayoutTests/\n!/JSTests/\n!/PerformanceTests/\n!/Websites/\n!/ManualTests/\n' > .git/info/sparse-checkout
-          git fetch --depth 1 origin 44a5ba6 2>&1 | tail -2 || git fetch --depth 1 origin refs/tags/v0.0.9-alpha
-          git checkout FETCH_HEAD 2>&1 | tail -1
+          git fetch --depth 1 origin tag v0.0.9-alpha
+          git checkout -q v0.0.9-alpha
           git log -1 --format='%H %cd %s'
           du -sh . ; df -h .
           ls
       - name: Schemes and build configs
         run: |
           cd ck
-          XC=$(ls -d /Applications/Xcode_15.2.app 2>/dev/null || ls -d /Applications/Xcode_15*.app | tail -1); echo "using $XC"
+          XC=/Applications/Xcode_16.0.app; echo "using $XC"
           export DEVELOPER_DIR=$XC/Contents/Developer
           xcodebuild -version; xcodebuild -showsdks | grep -i ios
           ls *.xcworkspace || true
