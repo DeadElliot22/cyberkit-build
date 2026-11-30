@@ -136,7 +136,7 @@ jobs:
             xcodebuild -showdestinations -workspace CyberKit.xcworkspace -scheme "Everything up to CyberKit" -sdk iphoneos17.2 2>/dev/null               | grep "platform:iOS, id:dvtdevice-DVTiPhonePlaceholder" | head -1
           }
           for i in 1 2 3 4 5 6 7 8 9 10; do
-            d=$(ios_dest); echo "check $i: ${d:-no iOS device destination listed}"
+            d=$(ios_dest || true); echo "check $i: ${d:-no iOS device destination listed}"
             if [ -n "$d" ] && ! echo "$d" | grep -q "error:"; then echo "iOS destination available"; break; fi
             if [ $i = 5 ]; then echo "Installing the iOS platform (fallback)"; sudo xcodebuild -downloadPlatform iOS 2>&1 | tail -3 || true; xcrun simctl list runtimes || true; fi
             [ $i = 10 ] && { echo "ERROR: Xcode never offered an eligible iOS device destination"; exit 1; }
