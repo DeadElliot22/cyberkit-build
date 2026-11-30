@@ -88,7 +88,13 @@ jobs:
           # Register it in Xcode's iOS platform next to 18.5 (untouched) so it can be selected by
           # name: with an explicit -destination, Xcode ignores an SDKROOT path and uses its default.
           PLAT=$XCODE/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs
-          sudo ln -s "$CK_SDK" "$PLAT/iPhoneOS17.2.sdk"
+          # With an explicit iOS destination Xcode uses the platform's newest SDK no matter what
+          # -sdk/SDKROOT say, so move the 18.5 SDK out of the platform on this build machine and
+          # make 17.2 the only one (the "wrong SDK" guard in the build step double-checks this).
+          ls -la "$PLAT"
+          sudo mkdir -p "$PLAT/../SDKs.moved-aside" && sudo mv "$PLAT"/iPhoneOS*.sdk "$PLAT/../SDKs.moved-aside/"
+          sudo ln -s "$CK_SDK" "$PLAT/iPhoneOS17.2.sdk" && sudo ln -s "$CK_SDK" "$PLAT/iPhoneOS.sdk"
+          ls -la "$PLAT"
           # Xcode 16.4 skips platform SDKs older than the platform's MinimumSDKVersion (18.5); lower
           # that setting on this build machine so the unmodified 17.2 SDK can be selected.
           PI=$XCODE/Contents/Developer/Platforms/iPhoneOS.platform/Info.plist
