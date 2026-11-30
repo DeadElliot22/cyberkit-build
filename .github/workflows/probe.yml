@@ -1,0 +1,38 @@
+name: probe
+on: workflow_dispatch
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-13, macos-14, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - name: Machine
+        run: |
+          uname -m; sysctl -n hw.ncpu hw.memsize; sw_vers
+          df -h / /Users/runner || true
+          ls -d /Applications/Xcode*.app || true
+      - name: Shallow sparse checkout of CyberKit v0.0.9 alpha
+        run: |
+          git init ck && cd ck
+          git remote add origin https://github.com/CyberKitGroup/CyberKit.git
+          git config core.sparseCheckout true
+          printf '/*\n!/LayoutTests/\n!/JSTests/\n!/PerformanceTests/\n!/Websites/\n!/ManualTests/\n' > .git/info/sparse-checkout
+          git fetch --depth 1 origin 44a5ba6 2>&1 | tail -2 || git fetch --depth 1 origin refs/tags/v0.0.9-alpha
+          git checkout FETCH_HEAD 2>&1 | tail -1
+          git log -1 --format='%H %cd %s'
+          du -sh . ; df -h .
+          ls
+      - name: Schemes and build configs
+        run: |
+          cd ck
+          XC=$(ls -d /Applications/Xcode_15.2.app 2>/dev/null || ls -d /Applications/Xcode_15*.app | tail -1); echo "using $XC"
+          export DEVELOPER_DIR=$XC/Contents/Developer
+          xcodebuild -version; xcodebuild -showsdks | grep -i ios
+          ls *.xcworkspace || true
+          xcodebuild -list -workspace WebKit.xcworkspace 2>&1 | head -80 || true
+          grep -rn "GCC_OPTIMIZATION_LEVEL" Configurations Source/*/Configurations 2>/dev/null | head -20
+          grep -rn "ASSERT_ENABLED\|ENABLE_ASSERTS\|CHECK_STRINGVIEW_LIFETIME" Source/WTF/wtf/PlatformEnable.h Source/WTF/wtf/Assertions.h 2>/dev/null | head -10
+          sed -n '1,80p' README.md | grep -iE "xcode|build|scheme|target|configure" | head -30
