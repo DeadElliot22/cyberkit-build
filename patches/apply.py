@@ -66,3 +66,47 @@ patch_all('Source/ThirdParty/libwebrtc/libwebrtc.xcodeproj/project.pbxproj',
 patch('Source/WTF/wtf/PointerPreparations.h',
       '#if COMPILER_HAS_CLANG_BUILTIN(__builtin_get_vtable_pointer)\n',
       '#if 0 // was COMPILER_HAS_CLANG_BUILTIN(__builtin_get_vtable_pointer); see patches/apply.py\n')
+
+# CyberKit links private frameworks through its own TAPI v1-v3 stubs, which list
+# archs [x86_64, arm64, ...] with "platform: ios". Xcode 16.4's linker reads x86_64 + ios as the
+# iOS *simulator* and refuses them for a device link ("built for 'iOS-simulator'"); Xcode 15's
+# accepted them. Drop the simulator-only archs (x86_64, i386) from the iOS stubs; the arm64
+# symbol lists are untouched. (v4 stubs name their targets explicitly and are left alone.)
+import re, glob
+
+
+def strip_sim_archs(text):
+    out, in_block = [], False
+    for line in text.split('\n'):
+        m = re.match(r'^(\s*(?:-\s+)?archs:\s*)\[(.*)\]\s*$', line)
+        if m:
+            archs = [a.strip() for a in m.group(2).split(',') if a.strip() not in ('x86_64', 'i386', '')]
+            if not archs:
+                sys.exit('stub patch would empty an archs list: ' + line)
+            out.append(f"{m.group(1)}[ {', '.join(archs)} ]")
+            in_block = False
+            continue
+        if re.match(r'^\s*archs:\s*$', line):
+            in_block = True
+            out.append(line)
+            continue
+        if in_block and re.match(r'^\s*-\s*\S+\s*$', line):
+            if line.split('-', 1)[1].strip() in ('x86_64', 'i386'):
+                continue
+            out.append(line)
+            continue
+        in_block = False
+        out.append(line)
+    return '\n'.join(out)
+
+
+changed = 0
+for f in glob.glob('CyberKitLibraries/CyberKitPrivateFrameworkStubs/iOS/**/*.tbd', recursive=True):
+    s = open(f).read()
+    if s.startswith('--- !tapi-tbd\n'):
+        continue
+    t = strip_sim_archs(s)
+    if t != s:
+        open(f, 'w').write(t)
+        changed += 1
+print(f"patched {changed} iOS private-framework stubs (dropped simulator-only archs)")
