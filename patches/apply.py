@@ -52,3 +52,10 @@ if not os.path.exists(os.path.join(sdk, 'usr/lib/libedit.tbd')):
     patch(pbx, '\t\t\t\t5D5D8AD10E0D0EBE00F9C692 /* libedit.dylib in Frameworks */,\n', '')
 else:
     print("SDK has libedit; leaving jsc's link phase alone")
+
+# libwebrtc weak-links libSystem with "-weak_library /usr/lib/libSystem.B.dylib" (so it still loads
+# on older iOS). That file is not on disk on macOS 11+, and Xcode 16 checks build inputs exist, so
+# point the flag at the SDK's stub for the same library; the weak linking is unchanged.
+patch_all('Source/ThirdParty/libwebrtc/libwebrtc.xcodeproj/project.pbxproj',
+          '\t\t\t\t\t/usr/lib/libSystem.B.dylib,\n',
+          '\t\t\t\t\t"$(SDKROOT)/usr/lib/libSystem.B.tbd",\n', 7)
