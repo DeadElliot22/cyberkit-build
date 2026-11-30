@@ -1,0 +1,40 @@
+# Optimized (Release) build of CyberKit v0.0.9 alpha for iOS (arm64, deployment target from the
+# project: iOS 13). A Mac job is capped at 6 h, so the build runs as a chain of up to 6 slices;
+# each slice continues from the previous one's saved build directory and the chain stops once
+# the build completes. The result is the artifact 'cyberkit-release-ios'.
+name: build
+on: workflow_dispatch
+jobs:
+  part1:
+    uses: ./.github/workflows/build-part.yml
+    with: { part: 1, prev: 0 }
+
+  part2:
+    needs: part1
+    if: needs.part1.outputs.done == 'false'
+    uses: ./.github/workflows/build-part.yml
+    with: { part: 2, prev: 1 }
+
+  part3:
+    needs: part2
+    if: needs.part2.outputs.done == 'false'
+    uses: ./.github/workflows/build-part.yml
+    with: { part: 3, prev: 2 }
+
+  part4:
+    needs: part3
+    if: needs.part3.outputs.done == 'false'
+    uses: ./.github/workflows/build-part.yml
+    with: { part: 4, prev: 3 }
+
+  part5:
+    needs: part4
+    if: needs.part4.outputs.done == 'false'
+    uses: ./.github/workflows/build-part.yml
+    with: { part: 5, prev: 4 }
+
+  part6:
+    needs: part5
+    if: needs.part5.outputs.done == 'false'
+    uses: ./.github/workflows/build-part.yml
+    with: { part: 6, prev: 5 }

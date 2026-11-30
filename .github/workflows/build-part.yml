@@ -1,0 +1,92 @@
+# One ~5h15m slice of the CyberKit Release build. Called repeatedly by build.yml; each slice
+# restores the previous slice's build directory and continues where it stopped.
+name: build-part
+on:
+  workflow_call:
+    inputs:
+      part: { type: number, required: true }
+      prev: { type: number, required: true }
+    outputs:
+      done: { value: "${{ jobs.build.outputs.done }}" }
+env:
+  TAG: v0.0.9-alpha
+  XCODE: /Applications/Xcode_16.0.app
+  BUILD_SECONDS: "18900"     # stop compiling after 5h15m so there is time to save progress
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 355
+    outputs:
+      done: ${{ steps.build.outputs.done }}
+    steps:
+      - name: Get CyberKit ${{ env.TAG }} (sparse, fixed path, fixed timestamps)
+        run: |
+          mkdir -p /Users/runner/ck && cd /Users/runner/ck
+          git init -q && git remote add origin https://github.com/CyberKitGroup/CyberKit.git
+          git config core.sparseCheckout true
+          printf '/*\n!/LayoutTests/\n!/JSTests/\n!/PerformanceTests/\n!/Websites/\n!/ManualTests/\n' > .git/info/sparse-checkout
+          git fetch -q --depth 1 origin tag $TAG && git checkout -q $TAG && git log -1 --format='%H %s'
+          # Same old timestamp on every source file in every slice, so restored objects stay up to date.
+          git ls-files -z | xargs -0 touch -h -t 202001010000 2>/dev/null || true
+      - name: Restore build progress from part ${{ inputs.prev }}
+        if: inputs.part > 1
+        uses: actions/download-artifact@v4
+        with: { name: "state-after-${{ inputs.prev }}", path: /Users/runner/state }
+      - name: Unpack build progress
+        if: inputs.part > 1
+        run: |
+          cd /Users/runner/ck && cat /Users/runner/state/state.tzst.* | zstd -d -T0 | tar -xf -
+          rm -rf /Users/runner/state; du -sh CyberKitBuild WebKitBuild 2>/dev/null; df -h /Users/runner | tail -1
+      - name: Toolchain setup
+        run: |
+          sudo xcode-select -s $XCODE/Contents/Developer && xcodebuild -version
+          cd /Users/runner/ck
+          sudo Tools/Scripts/configure-xcode-for-embedded-development 2>&1 | tail -3 || true
+          # The public iOS SDK has no <xpc/xpc.h>; WebKit needs it (README points at copied headers).
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path); MAC=$(xcrun --sdk macosx --show-sdk-path)
+          [ -d "$SDK/usr/include/xpc" ] || sudo cp -R "$MAC/usr/include/xpc" "$SDK/usr/include/"
+          ls "$SDK/usr/include/xpc" | head -3
+      - name: Build (Release, iOS device, arm64)
+        id: build
+        run: |
+          cd /Users/runner/ck
+          ( Tools/Scripts/build-webkit --release --ios-device ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO > build.log 2>&1; echo $? > build.rc ) &
+          bp=$!; start=$(date +%s)
+          while kill -0 $bp 2>/dev/null; do
+            sleep 300; el=$(( $(date +%s) - start ))
+            echo "[$((el/60)) min] compiled files so far: $(grep -c '^CompileC' build.log) | errors: $(grep -c ' error: ' build.log)"
+            if [ $el -ge $BUILD_SECONDS ]; then
+              echo "Time slice used up; stopping to save progress."
+              pkill -INT -f xcodebuild; sleep 60; pkill -9 -f xcodebuild; pkill -9 -f clang; break
+            fi
+          done
+          wait $bp 2>/dev/null || true
+          rc=$(cat build.rc 2>/dev/null || echo timeout)
+          echo "build-webkit exit: $rc"
+          grep -E ' error: |\*\* BUILD' build.log | tail -40
+          if [ "$rc" = "0" ]; then echo "done=true" >> $GITHUB_OUTPUT
+          elif [ "$rc" = "timeout" ] || [ "$rc" = "130" ] || [ "$rc" = "143" ] || [ "$rc" = "137" ]; then echo "done=false" >> $GITHUB_OUTPUT
+          else tail -200 build.log; exit 1; fi
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "log-part-${{ inputs.part }}", path: /Users/runner/ck/build.log, retention-days: 14 }
+      - name: Save build progress for the next part
+        if: steps.build.outputs.done == 'false'
+        run: |
+          cd /Users/runner/ck && mkdir -p /Users/runner/state
+          D=$(ls -d CyberKitBuild WebKitBuild 2>/dev/null)
+          tar -cf - $D | zstd -3 -T0 | split -b 1900m - /Users/runner/state/state.tzst.
+          ls -la /Users/runner/state; rm -rf $D
+      - uses: actions/upload-artifact@v4
+        if: steps.build.outputs.done == 'false'
+        with: { name: "state-after-${{ inputs.part }}", path: /Users/runner/state, compression-level: 0, retention-days: 3 }
+      - name: Package the optimized frameworks
+        if: steps.build.outputs.done == 'true'
+        run: |
+          cd /Users/runner/ck; P=$(ls -d CyberKitBuild/Release-iphoneos WebKitBuild/Release-iphoneos 2>/dev/null | head -1); echo "products: $P"; ls $P
+          tar -C $P -cf - . | zstd -10 -T0 > /Users/runner/cyberkit-release-ios.tar.zst; ls -la /Users/runner/cyberkit-release-ios.tar.zst
+      - uses: actions/upload-artifact@v4
+        if: steps.build.outputs.done == 'true'
+        with: { name: cyberkit-release-ios, path: /Users/runner/cyberkit-release-ios.tar.zst, compression-level: 0, retention-days: 30 }
