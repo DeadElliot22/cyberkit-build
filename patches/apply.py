@@ -59,3 +59,10 @@ else:
 patch_all('Source/ThirdParty/libwebrtc/libwebrtc.xcodeproj/project.pbxproj',
           '\t\t\t\t\t/usr/lib/libSystem.B.dylib,\n',
           '\t\t\t\t\t"$(SDKROOT)/usr/lib/libSystem.B.tbd",\n', 7)
+
+# Xcode 16.4's clang is the first with __builtin_get_vtable_pointer, and WTF's path for it rejects
+# classes without virtual methods (used with WebCore's GPU* wrappers). Xcode 15's clang lacked the
+# builtin, so the original build used WTF's fallback (a plain vtable-pointer load on arm64); use it.
+patch('Source/WTF/wtf/PointerPreparations.h',
+      '#if COMPILER_HAS_CLANG_BUILTIN(__builtin_get_vtable_pointer)\n',
+      '#if 0 // was COMPILER_HAS_CLANG_BUILTIN(__builtin_get_vtable_pointer); see patches/apply.py\n')
