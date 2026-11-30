@@ -2,7 +2,9 @@
 # Release build of CyberKit for iOS arm64, run from the CyberKit checkout. Appends to build.log.
 # Warnings are not errors: Xcode 16.4 clang adds warnings this WebKit predates, and makes a few
 # diagnostics errors by default that Xcode 15 only warned about; those are downgraded to warnings
-# (appended to WebKit's own WARNING_CFLAGS). None of this changes generated code.
+# (appended to WebKit's own WARNING_CFLAGS). OS_LOG_FORMAT_WARNINGS is Apple's switch in
+# <os/trace_base.h> that makes os_log format mismatches warnings instead of errors (clang 17 now
+# flags e.g. %hhu with a scoped enum in WebKit's RELEASE_LOGs). None of this changes generated code.
 # Xcode 16 starts dependent targets
 # before a framework's headers are copied (the "Copy Headers" phase is delayed by script phases),
 # so a step that fails only with missing headers of CyberKit's own frameworks is retried; it is incremental, so a retry
@@ -13,7 +15,7 @@ build() {
     -sdk iphoneos17.2 -UseSanitizedBuildSystemEnvironment=YES \
     OBJROOT="$PWD/CyberKitBuild" SYMROOT="$PWD/CyberKitBuild" SHARED_PRECOMPS_DIR="$PWD/CyberKitBuild/PrecompiledHeaders" \
     SDKROOT=iphoneos17.2 ARCHS=arm64 ONLY_ACTIVE_ARCH=NO SUPPORTS_TEXT_BASED_API=NO GCC_TREAT_WARNINGS_AS_ERRORS=NO \
-    WARNING_CFLAGS='$(inherited) -Wno-error=missing-template-arg-list-after-template-kw -Wno-error=enum-constexpr-conversion -Wno-error=incompatible-function-pointer-types -Wno-error=int-conversion -Wno-error=c++11-narrowing-const-reference -Wno-error=implicit-function-declaration -Wno-error=implicit-int' \
+    WARNING_CFLAGS='$(inherited) -Wno-error=missing-template-arg-list-after-template-kw -Wno-error=enum-constexpr-conversion -Wno-error=incompatible-function-pointer-types -Wno-error=int-conversion -Wno-error=c++11-narrowing-const-reference -Wno-error=implicit-function-declaration -Wno-error=implicit-int -DOS_LOG_FORMAT_WARNINGS' \
     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= >> build.log 2>&1
 }
 # The iOS destination is explicit: Xcode otherwise picks "My Mac" for some schemes/orderings, and
