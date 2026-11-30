@@ -10,7 +10,7 @@ on:
       done: { value: "${{ jobs.build.outputs.done }}" }
 env:
   TAG: v0.0.9-alpha
-  XCODE: /Applications/Xcode_16.0.app
+  XCODE: /Applications/Xcode_16.4.app
   BUILD_SECONDS: "18900"     # stop compiling after 5h15m so there is time to save progress
 jobs:
   build:

@@ -6,14 +6,15 @@
 # costs nothing already built. Any other error stops the build.
 set +e
 build() {
-  xcodebuild -workspace CyberKit.xcworkspace -scheme "$1" -configuration Release \
+  xcodebuild -workspace CyberKit.xcworkspace -scheme "$1" -configuration Release -destination generic/platform=iOS \
     -UseSanitizedBuildSystemEnvironment=YES \
     OBJROOT="$PWD/CyberKitBuild" SYMROOT="$PWD/CyberKitBuild" SHARED_PRECOMPS_DIR="$PWD/CyberKitBuild/PrecompiledHeaders" \
     SDKROOT=iphoneos ARCHS=arm64 ONLY_ACTIVE_ARCH=NO SUPPORTS_TEXT_BASED_API=NO \
     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= >> build.log 2>&1
 }
-# Only this scheme defaults to the iOS device destination (the CyberScriptCore one defaults to
-# "My Mac", and naming an iOS destination is rejected by the runner's Xcode 16.0).
+# The iOS destination is explicit: Xcode otherwise picks "My Mac" for some schemes/orderings, and
+# SDKROOT=iphoneos alone does not override that. Xcode 16.4 is used because its iOS 18.5 platform
+# is the one installed on the runner image (Xcode 16.0 rejects iOS destinations there).
 for scheme in "Everything up to CyberKit"; do
   for attempt in 1 2 3 4; do
     start=$(wc -l < build.log)
