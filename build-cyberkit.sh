@@ -1,5 +1,6 @@
 #!/bin/bash
 # Release build of CyberKit for iOS arm64, run from the CyberKit checkout. Appends to build.log.
+# Warnings are not errors: Xcode 16.4 clang adds warnings this WebKit predates (no codegen change).
 # Xcode 16 starts dependent targets
 # before a framework's headers are copied (the "Copy Headers" phase is delayed by script phases),
 # so a step that fails only with missing-header errors is retried; it is incremental, so a retry
@@ -9,7 +10,7 @@ build() {
   xcodebuild -workspace CyberKit.xcworkspace -scheme "$1" -configuration Release -destination generic/platform=iOS \
     -UseSanitizedBuildSystemEnvironment=YES \
     OBJROOT="$PWD/CyberKitBuild" SYMROOT="$PWD/CyberKitBuild" SHARED_PRECOMPS_DIR="$PWD/CyberKitBuild/PrecompiledHeaders" \
-    SDKROOT=iphoneos ARCHS=arm64 ONLY_ACTIVE_ARCH=NO SUPPORTS_TEXT_BASED_API=NO \
+    SDKROOT=iphoneos ARCHS=arm64 ONLY_ACTIVE_ARCH=NO SUPPORTS_TEXT_BASED_API=NO GCC_TREAT_WARNINGS_AS_ERRORS=NO \
     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= >> build.log 2>&1
 }
 # The iOS destination is explicit: Xcode otherwise picks "My Mac" for some schemes/orderings, and
