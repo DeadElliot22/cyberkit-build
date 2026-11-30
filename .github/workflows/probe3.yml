@@ -1,0 +1,13 @@
+name: probe-sdk-xpc
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - run: |
+          SDK=/Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.5.sdk
+          echo "== os/trace.h around the xpc include"; grep -n -B3 -A3 "xpc" $SDK/usr/include/os/trace.h | head -40
+          echo "== SDK headers (usr/include) that include xpc"; grep -rln "include <xpc/" $SDK/usr/include | grep -v "^$SDK/usr/include/xpc/" | head -30
+          echo "== framework headers that include xpc"; grep -rln "include <xpc/" $SDK/System/Library/Frameworks/*/Headers 2>/dev/null | head -30
+          echo "== iOS-unavailable xpc functions"; grep -rn "UNAVAILABLE\|unavailable" $SDK/usr/include/xpc/*.h | head -40
