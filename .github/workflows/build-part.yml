@@ -62,12 +62,13 @@ jobs:
           xcodebuild -list -workspace CyberKit.xcworkspace 2>/dev/null | grep -qx "        $SCHEME" || SCHEME="Everything up to CyberKit + Tools"
           echo "scheme: $SCHEME"
           ( set +e
-            xcodebuild -workspace CyberKit.xcworkspace -scheme "$SCHEME" -configuration Release               -sdk iphoneos -UseSanitizedBuildSystemEnvironment=YES               OBJROOT=$PWD/CyberKitBuild SYMROOT=$PWD/CyberKitBuild SHARED_PRECOMPS_DIR=$PWD/CyberKitBuild/PrecompiledHeaders               ARCHS=arm64 ONLY_ACTIVE_ARCH=NO SUPPORTS_TEXT_BASED_API=NO               CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= > build.log 2>&1
+            xcodebuild -workspace CyberKit.xcworkspace -scheme "$SCHEME" -configuration Release -UseSanitizedBuildSystemEnvironment=YES               OBJROOT=$PWD/CyberKitBuild SYMROOT=$PWD/CyberKitBuild SHARED_PRECOMPS_DIR=$PWD/CyberKitBuild/PrecompiledHeaders               SDKROOT=iphoneos ARCHS=arm64 ONLY_ACTIVE_ARCH=NO SUPPORTS_TEXT_BASED_API=NO               CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= > build.log 2>&1
             echo $? > build.rc ) &
           bp=$!; start=$(date +%s)
           while kill -0 $bp 2>/dev/null; do
             sleep 120; el=$(( $(date +%s) - start ))
             if grep -q "^\*\* BUILD FAILED" build.log; then break; fi
+            if grep -q "CyberKitBuild/Release/" build.log; then echo "ERROR: building for macOS, not iOS"; pkill -f xcodebuild; echo 1 > build.rc; break; fi
             echo "[$((el/60)) min] compiled files so far: $(grep -c '^CompileC' build.log) | errors: $(grep -c ' error: ' build.log)"
             if [ $el -ge $BUILD_SECONDS ]; then
               echo "Time slice used up; stopping to save progress."; touch stopped
