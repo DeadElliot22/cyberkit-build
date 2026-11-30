@@ -11,12 +11,14 @@ def patch(path, old, new):
 
 # Xcode 16 no longer writes all-product-headers.yaml (traditional headermaps are gone), which
 # crashed WTF/bmalloc's "Generate TAPI filelist" phase. Its output only feeds tapi installapi,
-# which the build disables (SUPPORTS_TEXT_BASED_API=NO); list the installed headers instead.
+# which the build disables (SUPPORTS_TEXT_BASED_API=NO), so write an empty list. (Listing the
+# installed headers instead fails WTF's --relative-to check.)
 patch('Source/WTF/Scripts/generate-tapi-filelist.py',
       "except IsADirectoryError:\n",
-      "except (IsADirectoryError, FileNotFoundError):\n"
-      "    if not os.path.isdir(opts.source_headers):\n"
-      "        opts.source_headers = opts.install_dir if os.path.isdir(opts.install_dir) else '/var/empty'\n")
+      "except FileNotFoundError:\n"
+      "    json.dump(filelist, sys.stdout, indent=4)   # nothing consumes it: installapi is off\n"
+      "    sys.exit(0)\n"
+      "except IsADirectoryError:\n")
 
 # Xcode 16 schedules CyberKit's XPC service targets before JavaScriptCore has built or copied any
 # headers (a dependency it doesn't see), so XPCServiceMain.mm fails on <CyberScriptCore/...>.
