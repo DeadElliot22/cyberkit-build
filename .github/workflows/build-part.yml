@@ -131,10 +131,16 @@ jobs:
           # destination ... generic platform:iOS"): finish first-launch setup, then wait for the
           # iOS device destination before building.
           sudo xcodebuild -runFirstLaunch >/dev/null 2>&1 || true
-          for i in 1 2 3 4 5 6 7 8; do
-            if xcodebuild -showdestinations -workspace CyberKit.xcworkspace -scheme "Everything up to CyberKit" 2>/dev/null | grep "platform:iOS, id:dvtdevice-DVTiPhonePlaceholder" | grep -qv "error:"; then echo "iOS destination available (check $i)"; break; fi
-            [ $i = 8 ] && { echo "ERROR: Xcode never offered the iOS device destination"; exit 1; }
-            sleep 15
+          xcrun simctl list runtimes || true      # makes CoreSimulator mount the runtime images
+          ios_dest() {   # same arguments as the build itself
+            xcodebuild -showdestinations -workspace CyberKit.xcworkspace -scheme "Everything up to CyberKit" -sdk iphoneos17.2 2>/dev/null               | grep "platform:iOS, id:dvtdevice-DVTiPhonePlaceholder" | head -1
+          }
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            d=$(ios_dest); echo "check $i: ${d:-no iOS device destination listed}"
+            if [ -n "$d" ] && ! echo "$d" | grep -q "error:"; then echo "iOS destination available"; break; fi
+            if [ $i = 5 ]; then echo "Installing the iOS platform (fallback)"; sudo xcodebuild -downloadPlatform iOS 2>&1 | tail -3 || true; xcrun simctl list runtimes || true; fi
+            [ $i = 10 ] && { echo "ERROR: Xcode never offered an eligible iOS device destination"; exit 1; }
+            sleep 20
           done
           # set +e: the step shell runs with -e, which would otherwise end this subshell before it
           # records a failing exit code (a real failure would then look like a time-slice stop).
