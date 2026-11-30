@@ -110,3 +110,11 @@ for f in glob.glob('CyberKitLibraries/CyberKitPrivateFrameworkStubs/iOS/**/*.tbd
         open(f, 'w').write(t)
         changed += 1
 print(f"patched {changed} iOS private-framework stubs (dropped simulator-only archs)")
+
+# HAVE(NW_PROXY_CONFIG) turns on itself when the SDK has <Network/proxy_config.h>, but the code it
+# enables also needs nw_context_t / -[NSURLSession _networkContext], which only Apple's internal
+# SDK declares. The original v0.0.9 binary was built without it (no nw_context_add_proxy,
+# setProxyConfigData etc. in it), so leave it off as well; it only serves managed-device proxies.
+patch('Source/WTF/wtf/PlatformHave.h',
+      '#if __has_include(<Network/proxy_config.h>)\n#define HAVE_NW_PROXY_CONFIG 1\n',
+      '#if 0 // was __has_include(<Network/proxy_config.h>); see patches/apply.py\n#define HAVE_NW_PROXY_CONFIG 1\n')
