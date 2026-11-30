@@ -46,11 +46,18 @@ jobs:
           # configure-xcode-for-embedded-development for this reason), so that step is skipped.
           # Xcode 16 no longer writes all-product-headers.yaml (traditional headermaps are gone), which
           # crashes WTF/bmalloc's "Generate TAPI filelist" phase. Its output only feeds tapi installapi,
-          # which we disable below, so fall back to listing the installed headers directory.
+          # which we disable below, so the patched script writes an empty list instead.
           python3 $GITHUB_WORKSPACE/patches/apply.py
           grep -n "FileNotFoundError" -A2 Source/WTF/Scripts/generate-tapi-filelist.py
-          # No <xpc/xpc.h> is added to the iOS SDK: WTF's XPCSPI.h declares the XPC API itself on
-          # public-SDK iOS builds, and real headers would clash with those declarations.
+          # CyberKit was built with the iOS 17.2 SDK, which has no <xpc/xpc.h>; WTF's XPCSPI.h then
+          # declares the XPC API itself. The 18.5 SDK ships xpc headers that mark APIs WebKit uses
+          # (xpc_connection_create_mach_service...) unavailable on iOS and clash with WTF's
+          # declarations. Hide them on this build machine to match the original SDK; os/trace.h and
+          # the other includers only include them under __has_include.
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          grep -n -B1 "include <xpc/xpc.h>" $SDK/usr/include/os/trace.h             $SDK/System/Library/Frameworks/Foundation.framework/Headers/NSXPCConnection.h             $SDK/System/Library/Frameworks/IOSurface.framework/Headers/IOSurfaceBase.h || true
+          sudo mv "$SDK/usr/include/xpc" "$SDK/usr/include/xpc.hidden-by-cyberkit-build"
+          test ! -e "$SDK/usr/include/xpc/xpc.h" && echo "xpc headers hidden"
       - name: Build (Release, iOS device, arm64)
         id: build
         run: |
