@@ -1,6 +1,8 @@
 #!/bin/bash
 # Release build of CyberKit for iOS arm64, run from the CyberKit checkout. Appends to build.log.
-# Warnings are not errors: Xcode 16.4 clang adds warnings this WebKit predates (no codegen change).
+# Warnings are not errors: Xcode 16.4 clang adds warnings this WebKit predates, and makes a few
+# diagnostics errors by default that Xcode 15 only warned about; those are downgraded to warnings
+# (appended to WebKit's own WARNING_CFLAGS). None of this changes generated code.
 # Xcode 16 starts dependent targets
 # before a framework's headers are copied (the "Copy Headers" phase is delayed by script phases),
 # so a step that fails only with missing-header errors is retried; it is incremental, so a retry
@@ -11,6 +13,7 @@ build() {
     -UseSanitizedBuildSystemEnvironment=YES \
     OBJROOT="$PWD/CyberKitBuild" SYMROOT="$PWD/CyberKitBuild" SHARED_PRECOMPS_DIR="$PWD/CyberKitBuild/PrecompiledHeaders" \
     SDKROOT=iphoneos ARCHS=arm64 ONLY_ACTIVE_ARCH=NO SUPPORTS_TEXT_BASED_API=NO GCC_TREAT_WARNINGS_AS_ERRORS=NO \
+    WARNING_CFLAGS='$(inherited) -Wno-error=missing-template-arg-list-after-template-kw -Wno-error=enum-constexpr-conversion -Wno-error=incompatible-function-pointer-types -Wno-error=int-conversion' \
     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= >> build.log 2>&1
 }
 # The iOS destination is explicit: Xcode otherwise picks "My Mac" for some schemes/orderings, and
