@@ -26,3 +26,29 @@ patch('Source/WTF/Scripts/generate-tapi-filelist.py',
 # each target still compiles its own files in parallel.
 patch('CyberKit.xcworkspace/xcshareddata/xcschemes/Everything up to CyberKit.xcscheme',
       'parallelizeBuildables = "YES"', 'parallelizeBuildables = "NO"')
+
+
+def patch_all(path, old, new, expected):
+    s = open(path).read()
+    if s.count(old) != expected:
+        sys.exit(f"patch failed: {path}: expected {expected} matches, found {s.count(old)}")
+    open(path, 'w').write(s.replace(old, new))
+    print("patched", path, f"({expected}x)")
+
+
+# The iOS 18.5 SDK has no <readline/...> (the 17.2 SDK did). Only the jsc command-line shell uses
+# it, for line editing; build that shell without it when the headers are absent.
+patch_all('Source/CyberScriptCore/jsc.cpp', '#if HAVE(READLINE)',
+          '#if HAVE(READLINE) && __has_include(<readline/readline.h>)', 2)
+
+# Without readline the two tools that link /usr/lib/libedit.dylib would fail to link against an
+# SDK that lacks it; drop it from their link phases in that case (nothing else references it).
+import os, subprocess
+sdk = subprocess.run(['xcrun', '--sdk', 'iphoneos', '--show-sdk-path'], capture_output=True, text=True).stdout.strip() \
+    if sys.platform == 'darwin' else os.environ.get('TEST_SDK', '')
+if not os.path.exists(os.path.join(sdk, 'usr/lib/libedit.tbd')):
+    pbx = 'Source/CyberScriptCore/CyberScriptCore.xcodeproj/project.pbxproj'
+    patch(pbx, '\t\t\t\t651122FE14046A4C002B101D /* libedit.dylib in Frameworks */,\n', '')
+    patch(pbx, '\t\t\t\t5D5D8AD10E0D0EBE00F9C692 /* libedit.dylib in Frameworks */,\n', '')
+else:
+    print("SDK has libedit; leaving jsc's link phase alone")
