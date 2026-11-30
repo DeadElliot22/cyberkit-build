@@ -73,7 +73,8 @@ jobs:
                 differ=$((differ+1)); echo "$rel" >> /Users/runner/sdkdiff.txt
               fi
             fi
-          done < <(find "$REAL" -type f \( -name '*.h' -o -name '*.tbd' -o -name '*.modulemap' -o -name '*.plist' -o -name '*.json' \) -print0)
+          done < <(find -H "$REAL" -type f \( -name '*.h' -o -name '*.tbd' -o -name '*.modulemap' -o -name '*.plist' -o -name '*.json' \) -print0)
+          echo "Apple 18.5 SDK files: $(find -H "$REAL" -type f | wc -l)  repo copy files: $(find iPhoneOS18.5.sdk -type f | wc -l)  repo 17.2 files: $(find iPhoneOS17.2.sdk -type f | wc -l)"
           echo "18.5 check: $total files compared, $differ differ"; head -20 /Users/runner/sdkdiff.txt
           [ "$total" -gt 10000 ] && [ "$differ" -eq 0 ] || { echo "SDK repo does not match Apple's SDK; refusing to use it"; exit 1; }
           grep -A1 ProductBuildVersion iPhoneOS17.2.sdk/System/Library/CoreServices/SystemVersion.plist
