@@ -1,6 +1,6 @@
 #!/bin/bash
 # Release build of CyberKit for iOS arm64, run from the CyberKit checkout. Appends to build.log.
-# Builds JavaScriptCore first, then everything up to CyberKit. Xcode 16 starts dependent targets
+# Xcode 16 starts dependent targets
 # before a framework's headers are copied (the "Copy Headers" phase is delayed by script phases),
 # so a step that fails only with missing-header errors is retried; it is incremental, so a retry
 # costs nothing already built. Any other error stops the build.
@@ -12,14 +12,16 @@ build() {
     SDKROOT=iphoneos ARCHS=arm64 ONLY_ACTIVE_ARCH=NO SUPPORTS_TEXT_BASED_API=NO \
     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= >> build.log 2>&1
 }
-for scheme in "Everything up to CyberScriptCore" "Everything up to CyberKit"; do
-  for attempt in 1 2 3; do
+# Only this scheme defaults to the iOS device destination (the CyberScriptCore one defaults to
+# "My Mac", and naming an iOS destination is rejected by the runner's Xcode 16.0).
+for scheme in "Everything up to CyberKit"; do
+  for attempt in 1 2 3 4; do
     start=$(wc -l < build.log)
     echo "=== $scheme, attempt $attempt" >> build.log
     build "$scheme" && break
     [ -f stopped ] && exit 1   # the workflow stopped xcodebuild at the end of its time slice
     errors=$(tail -n +"$start" build.log | grep -E ' error: ')
-    if [ "$attempt" = 3 ] || echo "$errors" | grep -vqE "fatal error: '[^']+' file not found"; then
+    if [ "$attempt" = 4 ] || echo "$errors" | grep -vqE "fatal error: '[^']+' file not found"; then
       echo "=== $scheme failed (not a header-ordering error, or out of retries)" >> build.log
       exit 1
     fi
