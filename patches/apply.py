@@ -24,3 +24,10 @@ patch('Source/WTF/Scripts/generate-tapi-filelist.py',
 # each target still compiles its own files in parallel.
 patch('CyberKit.xcworkspace/xcshareddata/xcschemes/Everything up to CyberKit.xcscheme',
       'parallelizeBuildables = "YES"', 'parallelizeBuildables = "NO"')
+
+# iOS SDKs from 17.4 on ship <xpc/xpc.h>, and <os/log.h> -> <os/trace.h> pulls it in, so WTF's
+# fallback XPC declarations (written for older public iOS SDKs) clash with the real ones. Take the
+# same path as public-SDK macOS builds: include the real header, keep WTF's SPI declarations below.
+patch('Source/WTF/wtf/spi/darwin/XPCSPI.h',
+      '#if PLATFORM(MAC) || USE(APPLE_INTERNAL_SDK)\n#include <xpc/xpc.h>\n',
+      '#if PLATFORM(MAC) || USE(APPLE_INTERNAL_SDK) || __has_include(<xpc/xpc.h>)\n#include <xpc/xpc.h>\n')
