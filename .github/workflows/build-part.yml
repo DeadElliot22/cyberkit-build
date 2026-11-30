@@ -12,6 +12,8 @@ env:
   TAG: v0.0.9-alpha
   XCODE: /Applications/Xcode_16.4.app
   BUILD_SECONDS: "18900"     # stop compiling after 5h15m so there is time to save progress
+  SDK_REPO_COMMIT: 4a48e5409f8ea6ac422c44d91b86fa0f8ae010ff   # xybp888/iOS-SDKs
+  CK_SDK: /Users/runner/sdks/iPhoneOS17.2.sdk
 jobs:
   build:
     runs-on: macos-15
@@ -46,28 +48,49 @@ jobs:
           # configure-xcode-for-embedded-development for this reason), so that step is skipped.
           # Xcode 16 no longer writes all-product-headers.yaml (traditional headermaps are gone), which
           # crashes WTF/bmalloc's "Generate TAPI filelist" phase. Its output only feeds tapi installapi,
-          # which we disable below, so the patched script writes an empty list instead.
-          python3 $GITHUB_WORKSPACE/patches/apply.py
-          grep -n "FileNotFoundError" -A2 Source/WTF/Scripts/generate-tapi-filelist.py
-          # CyberKit was built with the iOS 17.2 SDK, which has no <xpc/xpc.h>; WTF's XPCSPI.h then
-          # declares the XPC API itself. The 18.5 SDK ships xpc headers that mark APIs WebKit uses
-          # (xpc_connection_create_mach_service...) unavailable on iOS and clash with WTF's
-          # declarations. Hide them on this build machine to match the original SDK; os/trace.h and
-          # the other includers only include them under __has_include.
-          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
-          grep -n -B1 "include <xpc/xpc.h>" $SDK/usr/include/os/trace.h             $SDK/System/Library/Frameworks/Foundation.framework/Headers/NSXPCConnection.h             $SDK/System/Library/Frameworks/IOSurface.framework/Headers/IOSurfaceBase.h || true
-          sudo mv "$SDK/usr/include/xpc" "$SDK/usr/include/xpc.hidden-by-cyberkit-build"
-          test ! -e "$SDK/usr/include/xpc/xpc.h" && echo "xpc headers hidden"
-          sed -n 30,45p $SDK/System/Library/Frameworks/IOSurface.framework/Headers/IOSurfaceBase.h
-          # The 18.5 iOS SDK also dropped legacy Objective-C runtime headers the 17.2 SDK still had
-          # (<objc/objc-runtime.h>, <objc/Protocol.h>, ...), which JavaScriptCore includes. Copy each
-          # one that is missing from the macOS SDK of the same Xcode (same runtime); existing iOS
-          # headers are never overwritten.
+          # which we disable below, so the patched script writes an empty list instead (patches/apply.py).
+      - name: iOS 17.2 SDK (the one CyberKit 0.0.9 was built with), verified
+        # Xcode 15.1/15.2, which ship this SDK, are gone from GitHub's runners. The 18.5 SDK of
+        # Xcode 16.4 differs in ways this WebKit can't build against (public xpc headers marking
+        # APIs it uses unavailable on iOS, removed objc/readline headers, AVFoundation classes now
+        # public that WebKit declares itself...). So the SDK comes from xybp888/iOS-SDKs at a pinned
+        # commit, checked first: that repo's copy of 18.5 must match Apple's 18.5 on this runner.
+        run: |
+          git init -q /Users/runner/sdks && cd /Users/runner/sdks
+          git remote add origin https://github.com/xybp888/iOS-SDKs.git
+          git config core.sparseCheckout true
+          printf '/iPhoneOS17.2.sdk/\n/iPhoneOS18.5.sdk/\n' > .git/info/sparse-checkout
+          git fetch -q --depth 1 origin $SDK_REPO_COMMIT && git checkout -q FETCH_HEAD
+          REAL=$XCODE/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.5.sdk
+          # Compare every file present in both, ignoring only line-ending normalization (the repo
+          # uses text=auto) - byte-identical otherwise.
+          total=0; differ=0; : > /Users/runner/sdkdiff.txt
+          while IFS= read -r -d '' f; do
+            rel=${f#$REAL/}; [ -f "iPhoneOS18.5.sdk/$rel" ] || continue
+            total=$((total+1))
+            if ! cmp -s "$f" "iPhoneOS18.5.sdk/$rel"; then
+              if ! diff -q --strip-trailing-cr "$f" "iPhoneOS18.5.sdk/$rel" >/dev/null 2>&1; then
+                differ=$((differ+1)); echo "$rel" >> /Users/runner/sdkdiff.txt
+              fi
+            fi
+          done < <(find "$REAL" -type f \( -name '*.h' -o -name '*.tbd' -o -name '*.modulemap' -o -name '*.plist' -o -name '*.json' \) -print0)
+          echo "18.5 check: $total files compared, $differ differ"; head -20 /Users/runner/sdkdiff.txt
+          [ "$total" -gt 10000 ] && [ "$differ" -eq 0 ] || { echo "SDK repo does not match Apple's SDK; refusing to use it"; exit 1; }
+          grep -A1 ProductBuildVersion iPhoneOS17.2.sdk/System/Library/CoreServices/SystemVersion.plist
+          ls -d "$CK_SDK" && du -sh "$CK_SDK"
+          # The iOS SDK (17.2 too) lacks legacy Objective-C runtime headers JavaScriptCore includes
+          # (<objc/objc-runtime.h>, <objc/Protocol.h>, ...); the original build environment had them
+          # added. Copy each missing one from the macOS SDK (same runtime); never overwrite.
           MAC=$(xcrun --sdk macosx --show-sdk-path)
           for h in "$MAC"/usr/include/objc/*.h; do
             n=$(basename "$h")
-            if [ ! -e "$SDK/usr/include/objc/$n" ]; then sudo cp "$h" "$SDK/usr/include/objc/$n"; echo "restored objc/$n"; fi
+            if [ ! -e "$CK_SDK/usr/include/objc/$n" ]; then cp "$h" "$CK_SDK/usr/include/objc/$n"; echo "restored objc/$n"; fi
           done
+      - name: Apply source patches
+        run: |
+          cd /Users/runner/ck
+          python3 $GITHUB_WORKSPACE/patches/apply.py
+          grep -n "FileNotFoundError" -A2 Source/WTF/Scripts/generate-tapi-filelist.py
       - name: Build (Release, iOS device, arm64)
         id: build
         run: |

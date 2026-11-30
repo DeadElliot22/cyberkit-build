@@ -36,16 +36,16 @@ def patch_all(path, old, new, expected):
     print("patched", path, f"({expected}x)")
 
 
-# The iOS 18.5 SDK has no <readline/...> (the 17.2 SDK did). Only the jsc command-line shell uses
-# it, for line editing; build that shell without it when the headers are absent.
+# Newer iOS SDKs (18.5) have no <readline/...>; the 17.2 SDK does, and then this is a no-op. Only
+# the jsc command-line shell uses it, for line editing; build it without when headers are absent.
 patch_all('Source/CyberScriptCore/jsc.cpp', '#if HAVE(READLINE)',
           '#if HAVE(READLINE) && __has_include(<readline/readline.h>)', 2)
 
 # Without readline the two tools that link /usr/lib/libedit.dylib would fail to link against an
 # SDK that lacks it; drop it from their link phases in that case (nothing else references it).
 import os, subprocess
-sdk = subprocess.run(['xcrun', '--sdk', 'iphoneos', '--show-sdk-path'], capture_output=True, text=True).stdout.strip() \
-    if sys.platform == 'darwin' else os.environ.get('TEST_SDK', '')
+sdk = os.environ.get('CK_SDK') or os.environ.get('TEST_SDK') or \
+    subprocess.run(['xcrun', '--sdk', 'iphoneos', '--show-sdk-path'], capture_output=True, text=True).stdout.strip()
 if not os.path.exists(os.path.join(sdk, 'usr/lib/libedit.tbd')):
     pbx = 'Source/CyberScriptCore/CyberScriptCore.xcodeproj/project.pbxproj'
     patch(pbx, '\t\t\t\t651122FE14046A4C002B101D /* libedit.dylib in Frameworks */,\n', '')
