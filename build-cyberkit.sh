@@ -10,15 +10,16 @@
 set +e
 build() {
   xcodebuild -workspace CyberKit.xcworkspace -scheme "$1" -configuration Release -destination generic/platform=iOS \
-    -UseSanitizedBuildSystemEnvironment=YES \
+    -sdk iphoneos17.2 -UseSanitizedBuildSystemEnvironment=YES \
     OBJROOT="$PWD/CyberKitBuild" SYMROOT="$PWD/CyberKitBuild" SHARED_PRECOMPS_DIR="$PWD/CyberKitBuild/PrecompiledHeaders" \
-    SDKROOT="${CK_SDK:-iphoneos}" ARCHS=arm64 ONLY_ACTIVE_ARCH=NO SUPPORTS_TEXT_BASED_API=NO GCC_TREAT_WARNINGS_AS_ERRORS=NO \
+    SDKROOT=iphoneos17.2 ARCHS=arm64 ONLY_ACTIVE_ARCH=NO SUPPORTS_TEXT_BASED_API=NO GCC_TREAT_WARNINGS_AS_ERRORS=NO \
     WARNING_CFLAGS='$(inherited) -Wno-error=missing-template-arg-list-after-template-kw -Wno-error=enum-constexpr-conversion -Wno-error=incompatible-function-pointer-types -Wno-error=int-conversion' \
     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= >> build.log 2>&1
 }
 # The iOS destination is explicit: Xcode otherwise picks "My Mac" for some schemes/orderings, and
 # SDKROOT alone does not override that. Xcode 16.4 is used because its iOS 18.5 platform
-# is the one installed on the runner image (Xcode 16.0 rejects iOS destinations there).
+# is the one installed on the runner image (Xcode 16.0 rejects iOS destinations there). The SDK is
+# the verified iOS 17.2 one the workflow registers in that platform, selected by name.
 for scheme in "Everything up to CyberKit"; do
   for attempt in 1 2 3 4; do
     start=$(wc -l < build.log)

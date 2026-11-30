@@ -85,6 +85,12 @@ jobs:
           [ "$hdr" -gt 3000 ] && [ "$hdiff" -eq 0 ] && [ "$hmiss" -eq 0 ] || { echo "SDK repo headers do not match Apple's SDK; refusing to use it"; exit 1; }
           grep -A1 ProductBuildVersion iPhoneOS17.2.sdk/System/Library/CoreServices/SystemVersion.plist
           ls -d "$CK_SDK" && du -sh "$CK_SDK"
+          # Register it in Xcode's iOS platform next to 18.5 (untouched) so it can be selected by
+          # name: with an explicit -destination, Xcode ignores an SDKROOT path and uses its default.
+          PLAT=$XCODE/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs
+          sudo ln -s "$CK_SDK" "$PLAT/iPhoneOS17.2.sdk"
+          xcodebuild -showsdks | grep -i "iphoneos"
+          xcodebuild -version -sdk iphoneos17.2 Path
           # The iOS SDK (17.2 too) lacks legacy Objective-C runtime headers JavaScriptCore includes
           # (<objc/objc-runtime.h>, <objc/Protocol.h>, ...); the original build environment had them
           # added. Copy each missing one from the macOS SDK (same runtime); never overwrite.
@@ -108,6 +114,7 @@ jobs:
           while kill -0 $bp 2>/dev/null; do
             sleep 120; el=$(( $(date +%s) - start ))
             if grep -q "CyberKitBuild/Release/" build.log; then echo "ERROR: building for macOS, not iOS"; pkill -f xcodebuild; echo 1 > build.rc; break; fi
+            if grep -qE -- "-isysroot [^ ]*iPhoneOS(18|26)" build.log; then echo "ERROR: compiling against the wrong iOS SDK (expected 17.2)"; pkill -f xcodebuild; echo 1 > build.rc; break; fi
             echo "[$((el/60)) min] compiled files so far: $(grep -c '^CompileC' build.log) | errors: $(grep -c ' error: ' build.log)"
             if [ $el -ge $BUILD_SECONDS ]; then
               echo "Time slice used up; stopping to save progress."; touch stopped
