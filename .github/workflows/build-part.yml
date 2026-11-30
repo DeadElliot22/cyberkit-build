@@ -120,7 +120,18 @@ jobs:
         run: |
           cd /Users/runner/ck
           : > build.log
-          ( bash $GITHUB_WORKSPACE/build-cyberkit.sh; echo $? > build.rc ) &
+          # Xcode's device discovery is sometimes not ready on a fresh runner ("Unable to find a
+          # destination ... generic platform:iOS"): finish first-launch setup, then wait for the
+          # iOS device destination before building.
+          sudo xcodebuild -runFirstLaunch >/dev/null 2>&1 || true
+          for i in 1 2 3 4 5 6 7 8; do
+            if xcodebuild -showdestinations -workspace CyberKit.xcworkspace -scheme "Everything up to CyberKit" 2>/dev/null | grep "platform:iOS, id:dvtdevice-DVTiPhonePlaceholder" | grep -qv "error:"; then echo "iOS destination available (check $i)"; break; fi
+            [ $i = 8 ] && { echo "ERROR: Xcode never offered the iOS device destination"; exit 1; }
+            sleep 15
+          done
+          # set +e: the step shell runs with -e, which would otherwise end this subshell before it
+          # records a failing exit code (a real failure would then look like a time-slice stop).
+          ( set +e; bash $GITHUB_WORKSPACE/build-cyberkit.sh; echo $? > build.rc ) &
           bp=$!; start=$(date +%s)
           while kill -0 $bp 2>/dev/null; do
             sleep 120; el=$(( $(date +%s) - start ))
