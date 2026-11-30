@@ -49,10 +49,8 @@ jobs:
           # which we disable below, so fall back to listing the installed headers directory.
           python3 $GITHUB_WORKSPACE/patches/apply.py
           grep -n "FileNotFoundError" -A2 Source/WTF/Scripts/generate-tapi-filelist.py
-          # The public iOS SDK has no <xpc/xpc.h>; WebKit needs it (README points at copied headers).
-          SDK=$(xcrun --sdk iphoneos --show-sdk-path); MAC=$(xcrun --sdk macosx --show-sdk-path)
-          [ -d "$SDK/usr/include/xpc" ] || sudo cp -R "$MAC/usr/include/xpc" "$SDK/usr/include/"
-          ls "$SDK/usr/include/xpc" | head -3
+          # No <xpc/xpc.h> is added to the iOS SDK: WTF's XPCSPI.h declares the XPC API itself on
+          # public-SDK iOS builds, and real headers would clash with those declarations.
       - name: Build (Release, iOS device, arm64)
         id: build
         run: |
