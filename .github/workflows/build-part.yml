@@ -62,7 +62,7 @@ jobs:
           xcodebuild -list -workspace CyberKit.xcworkspace 2>/dev/null | grep -qx "        $SCHEME" || SCHEME="Everything up to CyberKit + Tools"
           echo "scheme: $SCHEME"
           ( set +e
-            xcodebuild -workspace CyberKit.xcworkspace -scheme "$SCHEME" -configuration Release               -sdk iphoneos -destination generic/platform=iOS -UseSanitizedBuildSystemEnvironment=YES               OBJROOT=$PWD/CyberKitBuild SYMROOT=$PWD/CyberKitBuild SHARED_PRECOMPS_DIR=$PWD/CyberKitBuild/PrecompiledHeaders               ARCHS=arm64 ONLY_ACTIVE_ARCH=NO SUPPORTS_TEXT_BASED_API=NO               CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= > build.log 2>&1
+            xcodebuild -workspace CyberKit.xcworkspace -scheme "$SCHEME" -configuration Release               -sdk iphoneos -UseSanitizedBuildSystemEnvironment=YES               OBJROOT=$PWD/CyberKitBuild SYMROOT=$PWD/CyberKitBuild SHARED_PRECOMPS_DIR=$PWD/CyberKitBuild/PrecompiledHeaders               ARCHS=arm64 ONLY_ACTIVE_ARCH=NO SUPPORTS_TEXT_BASED_API=NO               CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= > build.log 2>&1
             echo $? > build.rc ) &
           bp=$!; start=$(date +%s)
           while kill -0 $bp 2>/dev/null; do
