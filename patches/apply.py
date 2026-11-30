@@ -17,3 +17,10 @@ patch('Source/WTF/Scripts/generate-tapi-filelist.py',
       "except (IsADirectoryError, FileNotFoundError):\n"
       "    if not os.path.isdir(opts.source_headers):\n"
       "        opts.source_headers = opts.install_dir if os.path.isdir(opts.install_dir) else '/var/empty'\n")
+
+# Xcode 16 schedules CyberKit's XPC service targets before JavaScriptCore has built or copied any
+# headers (a dependency it doesn't see), so XPCServiceMain.mm fails on <CyberScriptCore/...>.
+# Build the scheme's targets one after another in their listed (dependency) order instead;
+# each target still compiles its own files in parallel.
+patch('CyberKit.xcworkspace/xcshareddata/xcschemes/Everything up to CyberKit.xcscheme',
+      'parallelizeBuildables = "YES"', 'parallelizeBuildables = "NO"')

@@ -20,8 +20,8 @@ for scheme in "Everything up to CyberKit"; do
     echo "=== $scheme, attempt $attempt" >> build.log
     build "$scheme" && break
     [ -f stopped ] && exit 1   # the workflow stopped xcodebuild at the end of its time slice
-    errors=$(tail -n +"$start" build.log | grep -E ' error: ')
-    if [ "$attempt" = 4 ] || echo "$errors" | grep -vqE "fatal error: '[^']+' file not found"; then
+    errors=$(sed -n "$((start + 1)),\$p" build.log | grep -E ' error: ')
+    if [ "$attempt" = 4 ] || [ -z "$errors" ] || echo "$errors" | grep -vqE "fatal error: '[^']+' file not found"; then
       echo "=== $scheme failed (not a header-ordering error, or out of retries)" >> build.log
       exit 1
     fi
