@@ -62,21 +62,27 @@ jobs:
           printf '/iPhoneOS17.2.sdk/\n/iPhoneOS18.5.sdk/\n' > .git/info/sparse-checkout
           git fetch -q --depth 1 origin $SDK_REPO_COMMIT && git checkout -q FETCH_HEAD
           REAL=$XCODE/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.5.sdk
-          # Compare every file present in both, ignoring only line-ending normalization (the repo
-          # uses text=auto) - byte-identical otherwise.
-          total=0; differ=0; : > /Users/runner/sdkdiff.txt
+          # The repo's SDKs are jailbreak-developer SDKs: Apple's SDK plus .tbd link stubs that also
+          # list private symbols/libraries (like theos/sdks, which CyberKit's README points to).
+          # Headers decide what gets compiled, so every Apple header and module map must be present
+          # in the repo copy and byte-identical (ignoring line-ending normalization, text=auto).
+          # .tbd differences are listed but allowed: they only let the linker see extra symbols.
+          hdr=0; hdiff=0; hmiss=0; tdiff=0; : > /Users/runner/sdkdiff.txt
           while IFS= read -r -d '' f; do
-            rel=${f#$REAL/}; [ -f "iPhoneOS18.5.sdk/$rel" ] || continue
-            total=$((total+1))
-            if ! cmp -s "$f" "iPhoneOS18.5.sdk/$rel"; then
-              if ! diff -q --strip-trailing-cr "$f" "iPhoneOS18.5.sdk/$rel" >/dev/null 2>&1; then
-                differ=$((differ+1)); echo "$rel" >> /Users/runner/sdkdiff.txt
-              fi
+            rel=${f#$REAL/}; case "$rel" in *.tbd) kind=tbd;; *) kind=hdr;; esac
+            if [ ! -f "iPhoneOS18.5.sdk/$rel" ]; then
+              [ $kind = hdr ] && { hmiss=$((hmiss+1)); echo "MISSING $rel" >> /Users/runner/sdkdiff.txt; }
+              continue
             fi
-          done < <(find -H "$REAL" -type f \( -name '*.h' -o -name '*.tbd' -o -name '*.modulemap' -o -name '*.plist' -o -name '*.json' \) -print0)
+            [ $kind = hdr ] && hdr=$((hdr+1))
+            if ! cmp -s "$f" "iPhoneOS18.5.sdk/$rel" && ! diff -q --strip-trailing-cr "$f" "iPhoneOS18.5.sdk/$rel" >/dev/null 2>&1; then
+              if [ $kind = hdr ]; then hdiff=$((hdiff+1)); echo "DIFFERS $rel" >> /Users/runner/sdkdiff.txt; else tdiff=$((tdiff+1)); fi
+            fi
+          done < <(find -H "$REAL" -type f \( -name '*.h' -o -name '*.modulemap' -o -name '*.tbd' \) -print0)
           echo "Apple 18.5 SDK files: $(find -H "$REAL" -type f | wc -l)  repo copy files: $(find iPhoneOS18.5.sdk -type f | wc -l)  repo 17.2 files: $(find iPhoneOS17.2.sdk -type f | wc -l)"
-          echo "18.5 check: $total files compared, $differ differ"; head -20 /Users/runner/sdkdiff.txt
-          [ "$total" -gt 10000 ] && [ "$differ" -eq 0 ] || { echo "SDK repo does not match Apple's SDK; refusing to use it"; exit 1; }
+          echo "18.5 check: $hdr headers/modulemaps identical-checked, $hdiff differ, $hmiss missing; $tdiff .tbd stubs differ (allowed)"
+          head -20 /Users/runner/sdkdiff.txt
+          [ "$hdr" -gt 3000 ] && [ "$hdiff" -eq 0 ] && [ "$hmiss" -eq 0 ] || { echo "SDK repo headers do not match Apple's SDK; refusing to use it"; exit 1; }
           grep -A1 ProductBuildVersion iPhoneOS17.2.sdk/System/Library/CoreServices/SystemVersion.plist
           ls -d "$CK_SDK" && du -sh "$CK_SDK"
           # The iOS SDK (17.2 too) lacks legacy Objective-C runtime headers JavaScriptCore includes
