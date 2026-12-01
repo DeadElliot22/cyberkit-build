@@ -1,5 +1,8 @@
 #!/bin/bash
 # Release build of CyberKit for iOS arm64, run from the CyberKit checkout. Appends to build.log.
+# iOS 13.0 deployment target, as in the official iOS 13 build (minos 13.0): CyberKit compiles
+# iOS-13-only code (e.g. UIScene app-state tracking) only when __IPHONE_OS_VERSION_MIN_REQUIRED >= 130000;
+# with the project default (12.0) every web view thinks the app is in the background and stops painting.
 # Warnings are not errors: Xcode 16.4 clang adds warnings this WebKit predates, and makes a few
 # diagnostics errors by default that Xcode 15 only warned about; those are downgraded to warnings
 # (appended to WebKit's own WARNING_CFLAGS). OS_LOG_FORMAT_WARNINGS is Apple's switch in
@@ -14,7 +17,7 @@ build() {
   xcodebuild -workspace CyberKit.xcworkspace -scheme "$1" -configuration Release -destination generic/platform=iOS \
     -sdk iphoneos17.2 -UseSanitizedBuildSystemEnvironment=YES \
     OBJROOT="$PWD/CyberKitBuild" SYMROOT="$PWD/CyberKitBuild" SHARED_PRECOMPS_DIR="$PWD/CyberKitBuild/PrecompiledHeaders" \
-    SDKROOT=iphoneos17.2 ARCHS=arm64 ONLY_ACTIVE_ARCH=NO SUPPORTS_TEXT_BASED_API=NO GCC_TREAT_WARNINGS_AS_ERRORS=NO \
+    SDKROOT=iphoneos17.2 IPHONEOS_DEPLOYMENT_TARGET=13.0 ARCHS=arm64 ONLY_ACTIVE_ARCH=NO SUPPORTS_TEXT_BASED_API=NO GCC_TREAT_WARNINGS_AS_ERRORS=NO \
     WARNING_CFLAGS='$(inherited) -Wno-error=missing-template-arg-list-after-template-kw -Wno-error=enum-constexpr-conversion -Wno-error=incompatible-function-pointer-types -Wno-error=int-conversion -Wno-error=c++11-narrowing-const-reference -Wno-error=implicit-function-declaration -Wno-error=implicit-int -DOS_LOG_FORMAT_WARNINGS' \
     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= >> build.log 2>&1
 }
