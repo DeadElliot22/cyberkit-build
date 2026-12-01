@@ -125,3 +125,11 @@ patch('Source/WTF/wtf/PlatformHave.h',
 patch('Source/CyberKit/UIProcess/API/Cocoa/WKWebsiteDataStore.mm',
       '#endif // HAVE(NW_PROXY_CONFIG)\n',
       '#else\n@dynamic proxyConfigurations; // see patches/apply.py\n#endif // HAVE(NW_PROXY_CONFIG)\n')
+
+# In Release, WebKit links its XPC services with -no_inits (fail if there are static initializers).
+# CyberKit added one on purpose: AuxiliaryProcessMain.m's __attribute__((constructor))
+# jetsamConfigurator, which sets the helpers' memory limits. The original Debug build never applied
+# the check, and the constructor must stay, so turn the check off for the XPC services (it's only a check).
+patch('Source/CyberKit/Configurations/BaseXPCService.xcconfig',
+      'WK_ERROR_WHEN_LINKING_WITH_STATIC_INITIALIZERS = -Xlinker -no_inits;\n',
+      'WK_ERROR_WHEN_LINKING_WITH_STATIC_INITIALIZERS = ; // was -Xlinker -no_inits; see patches/apply.py\n')
